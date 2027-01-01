@@ -1,0 +1,33 @@
+name: Deploy FitPulse to Serverpod
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: fitpulse
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: fitpulse
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14.5'
+      - name: Prepare the server
+        run: |
+          dart pub get --enforce-lockfile
+          test -s fitpulse_server/web/site/index.html
+          test -s fitpulse_server/web/site/coach.html
+          dart pub global activate serverpod_cloud_cli 1.7.0
+      - name: Deploy the CodeStorm project
+        env:
+          SERVERPOD_CLOUD_TOKEN: ${{ secrets.SERVERPOD_CLOUD_TOKEN }}
+        run: |
+          test -n "$SERVERPOD_CLOUD_TOKEN"
+          "${PUB_CACHE:-$HOME/.pub-cache}/bin/scloud" --no-analytics --no-browser deploy fitpulse-naman
